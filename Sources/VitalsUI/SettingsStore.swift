@@ -70,6 +70,14 @@ public final class SettingsStore {
         }
     }
 
+    public var colorCodedMenuBar: Bool {
+        didSet {
+            guard oldValue != colorCodedMenuBar else { return }
+            defaults.set(colorCodedMenuBar, forKey: Keys.colorCodedMenuBar)
+            onMenuBarDisplayChanged?()
+        }
+    }
+
     public var appearance: AppAppearance {
         didSet {
             guard oldValue != appearance else { return }
@@ -104,6 +112,7 @@ public final class SettingsStore {
         static let showCPUInMenuBar = "vitals.showCPUInMenuBar"
         static let showMemoryInMenuBar = "vitals.showMemoryInMenuBar"
         static let showStorageInMenuBar = "vitals.showStorageInMenuBar"
+        static let colorCodedMenuBar = "vitals.colorCodedMenuBar"
         static let appearance = "vitals.appearance"
     }
 
@@ -152,6 +161,12 @@ public final class SettingsStore {
             self.showStorageInMenuBar = defaults.bool(forKey: Keys.showStorageInMenuBar)
         } else {
             self.showStorageInMenuBar = false
+        }
+
+        if defaults.object(forKey: Keys.colorCodedMenuBar) != nil {
+            self.colorCodedMenuBar = defaults.bool(forKey: Keys.colorCodedMenuBar)
+        } else {
+            self.colorCodedMenuBar = true
         }
 
         if let rawApp = defaults.string(forKey: Keys.appearance),

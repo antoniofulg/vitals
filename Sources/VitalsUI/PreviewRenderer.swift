@@ -200,6 +200,7 @@ public enum PreviewRenderer {
         settings.showCPUInMenuBar = true
         settings.showMemoryInMenuBar = true
         settings.showStorageInMenuBar = true
+        settings.colorCodedMenuBar = true
         settings.showDiskIO = true
 
         let store = MetricsStore(provider: DarwinMetricsProvider(), settings: settings, observeSystemWake: false)

@@ -40,19 +40,20 @@ public enum MenuBarRenderer {
         let height: CGFloat = 22
         let scale: CGFloat = 2.0
 
-        // Use native macOS template rendering when everything is nominal (adapts automatically to menu bar wallpaper);
-        // switch to full-color rendering only when an alert tint (Amber/Red) is active.
+        // Use native macOS monochrome template rendering when color-coding is disabled and everything is nominal;
+        // render full sRGB colors whenever color-coded usage or an alert tint is active.
         let hasAlertTint = !presentation.isPaused && (
             presentation.overallHealth != .normal ||
             presentation.segments.contains { $0.health != .normal }
         )
-        let useTemplate = !hasAlertTint
+        let showUsageColors = presentation.colorCoded && !presentation.isPaused && !presentation.segments.isEmpty
+        let useTemplate = !(showUsageColors || hasAlertTint)
 
         let baseColor: NSColor
         if useTemplate {
             baseColor = NSColor.black
         } else {
-            baseColor = isDark ? NSColor.white : NSColor.black
+            baseColor = isDark ? NSColor.white : NSColor(srgbRed: 0.10, green: 0.12, blue: 0.16, alpha: 1.0)
         }
         let globalAlpha: CGFloat = presentation.isPaused ? 0.45 : 1.0
 
@@ -106,6 +107,7 @@ public enum MenuBarRenderer {
                     height: height,
                     segments: presentation.segments,
                     showValue: showRingValue,
+                    colorCoded: showUsageColors,
                     isPaused: presentation.isPaused,
                     baseColor: baseColor,
                     isDark: isDark,
@@ -117,6 +119,7 @@ public enum MenuBarRenderer {
                     in: cg,
                     height: height,
                     presentation: presentation,
+                    colorCoded: showUsageColors,
                     baseColor: baseColor,
                     isDark: isDark,
                     useTemplate: useTemplate,
@@ -172,6 +175,7 @@ public enum MenuBarRenderer {
         height: CGFloat,
         segments: [MenuBarPresentation.Segment],
         showValue: Bool,
+        colorCoded: Bool,
         isPaused: Bool,
         baseColor: NSColor,
         isDark: Bool,
@@ -196,12 +200,30 @@ public enum MenuBarRenderer {
 
         for (index, segment) in segments.enumerated() {
             let center = CGPoint(x: cursorX + ringDiameter / 2.0, y: centerY)
-            let activeColor = colorForHealth(
-                segment.health,
-                baseColor: baseColor,
-                isDark: isDark,
-                useTemplate: useTemplate
-            )
+            let ringColor: NSColor
+            let iconColor: NSColor
+            let textColor: NSColor
+
+            if colorCoded {
+                ringColor = usageGradientColor(
+                    progress: segment.progress,
+                    health: segment.health,
+                    isDark: isDark
+                )
+                // Keep center micro-icon razor-sharp in primary ink unless critical/elevated
+                iconColor = segment.health == .normal ? baseColor : ringColor
+                textColor = segment.health == .normal ? baseColor : ringColor
+            } else {
+                let fallback = colorForHealth(
+                    segment.health,
+                    baseColor: baseColor,
+                    isDark: isDark,
+                    useTemplate: useTemplate
+                )
+                ringColor = fallback
+                iconColor = fallback
+                textColor = fallback
+            }
 
             drawCircularGauge(
                 in: cg,
@@ -209,8 +231,10 @@ public enum MenuBarRenderer {
                 diameter: ringDiameter,
                 progress: segment.progress,
                 symbolName: symbolName(for: segment.kind),
-                accentColor: activeColor,
-                trackColor: baseColor,
+                arcColor: ringColor,
+                iconColor: iconColor,
+                trackColor: colorCoded ? ringColor : baseColor,
+                trackAlpha: colorCoded ? 0.28 : 0.24,
                 alpha: globalAlpha
             )
 
@@ -223,7 +247,7 @@ public enum MenuBarRenderer {
                 paragraph.alignment = .right
                 let attrs: [NSAttributedString.Key: Any] = [
                     .font: valueFont,
-                    .foregroundColor: activeColor.withAlphaComponent(globalAlpha),
+                    .foregroundColor: textColor.withAlphaComponent(globalAlpha),
                     .paragraphStyle: paragraph
                 ]
                 NSString(string: segment.valueText).draw(in: valueRect, withAttributes: attrs)
@@ -243,17 +267,19 @@ public enum MenuBarRenderer {
         diameter: CGFloat,
         progress: Double,
         symbolName: String,
-        accentColor: NSColor,
+        arcColor: NSColor,
+        iconColor: NSColor,
         trackColor: NSColor,
+        trackAlpha: CGFloat,
         alpha: CGFloat
     ) {
         let trackWidth: CGFloat = 1.85
-        let arcWidth: CGFloat = 2.05
+        let arcWidth: CGFloat = 2.15
         let radius = (diameter - arcWidth) / 2.0
 
         // 1. Subtle 360° background track
         cg.saveGState()
-        cg.setStrokeColor(trackColor.withAlphaComponent(0.24 * alpha).cgColor)
+        cg.setStrokeColor(trackColor.withAlphaComponent(trackAlpha * alpha).cgColor)
         cg.setLineWidth(trackWidth)
         cg.addArc(center: center, radius: radius, startAngle: 0, endAngle: .pi * 2, clockwise: false)
         cg.strokePath()
@@ -268,7 +294,7 @@ public enum MenuBarRenderer {
             let endAngle = startAngle - CGFloat(sweep)
 
             cg.saveGState()
-            cg.setStrokeColor(accentColor.withAlphaComponent(alpha).cgColor)
+            cg.setStrokeColor(arcColor.withAlphaComponent(alpha).cgColor)
             cg.setLineWidth(arcWidth)
             cg.setLineCap(.round)
             cg.addArc(center: center, radius: radius, startAngle: startAngle, endAngle: endAngle, clockwise: true)
@@ -282,7 +308,7 @@ public enum MenuBarRenderer {
             pointSize: 7.4,
             weight: .bold,
             centeredAt: center,
-            color: accentColor.withAlphaComponent(0.92 * alpha)
+            color: iconColor.withAlphaComponent(0.94 * alpha)
         )
     }
 
@@ -299,6 +325,7 @@ public enum MenuBarRenderer {
         in cg: CGContext,
         height: CGFloat,
         presentation: MenuBarPresentation,
+        colorCoded: Bool,
         baseColor: NSColor,
         isDark: Bool,
         useTemplate: Bool,
@@ -329,7 +356,9 @@ public enum MenuBarRenderer {
                 NSString(string: " · ").draw(in: sepRect, withAttributes: sepAttrs)
                 cursorX += 11.0
             }
-            let segColor = colorForHealth(segment.health, baseColor: baseColor, isDark: isDark, useTemplate: useTemplate)
+            let segColor = colorCoded
+                ? usageGradientColor(progress: segment.progress, health: segment.health, isDark: isDark)
+                : colorForHealth(segment.health, baseColor: baseColor, isDark: isDark, useTemplate: useTemplate)
             let paragraph = NSMutableParagraphStyle()
             paragraph.alignment = .right
             let attrs: [NSAttributedString.Key: Any] = [
@@ -344,6 +373,60 @@ public enum MenuBarRenderer {
     }
 
     // MARK: - Helpers
+
+    /// Smooth Green -> Amber -> Orange -> Red usage color scale tuned for both Dark & Light macOS menu bars.
+    /// Honors `HealthLevel` floors so elevated/critical memory pressure immediately shifts warm/red.
+    private static func usageGradientColor(
+        progress: Double,
+        health: HealthLevel,
+        isDark: Bool
+    ) -> NSColor {
+        var t = progress.isFinite ? min(1.0, max(0.0, progress)) : 0.0
+        switch health {
+        case .critical:
+            t = max(t, 0.95)
+        case .elevated:
+            t = max(t, 0.72)
+        case .normal:
+            break
+        }
+
+        let stops: [(pos: Double, r: CGFloat, g: CGFloat, b: CGFloat)] = isDark
+            ? [
+                (0.00, 0.20, 0.84, 0.54), // Luminous Emerald Green
+                (0.45, 0.26, 0.84, 0.44), // Fresh Green
+                (0.65, 0.98, 0.78, 0.16), // Warm Amber
+                (0.80, 0.98, 0.49, 0.12), // Vivid Orange
+                (0.92, 0.96, 0.27, 0.27)  // Coral Red
+            ]
+            : [
+                (0.00, 0.08, 0.66, 0.36), // Rich Emerald Green
+                (0.45, 0.14, 0.66, 0.28), // Rich Green
+                (0.65, 0.84, 0.56, 0.04), // Rich Amber
+                (0.80, 0.88, 0.36, 0.04), // Rich Orange
+                (0.92, 0.85, 0.15, 0.17)  // Deep Coral Red
+            ]
+
+        guard t > stops[0].pos else {
+            return NSColor(srgbRed: stops[0].r, green: stops[0].g, blue: stops[0].b, alpha: 1.0)
+        }
+        for i in 0..<(stops.count - 1) {
+            let a = stops[i]
+            let b = stops[i + 1]
+            if t <= b.pos {
+                let span = max(0.0001, b.pos - a.pos)
+                let f = CGFloat((t - a.pos) / span)
+                return NSColor(
+                    srgbRed: a.r + (b.r - a.r) * f,
+                    green: a.g + (b.g - a.g) * f,
+                    blue: a.b + (b.b - a.b) * f,
+                    alpha: 1.0
+                )
+            }
+        }
+        let last = stops.last!
+        return NSColor(srgbRed: last.r, green: last.g, blue: last.b, alpha: 1.0)
+    }
 
     private static func symbolName(for kind: MenuBarPresentation.MetricKind) -> String {
         switch kind {

@@ -116,6 +116,8 @@ public struct SettingsTabView: View {
                     toggleRow("CPU %", isOn: $settings.showCPUInMenuBar)
                     toggleRow("Memory %", isOn: $settings.showMemoryInMenuBar)
                     toggleRow("Storage Free", isOn: $settings.showStorageInMenuBar)
+                    Divider().opacity(0.4)
+                    toggleRow("Color-Coded Usage", isOn: $settings.colorCodedMenuBar)
                 }
             }
             .vitalsCard(cornerRadius: 14, verticalPadding: 12)

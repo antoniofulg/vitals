@@ -42,6 +42,7 @@ public struct MenuBarPresentation: Sendable, Equatable {
     }
 
     public let style: MenuBarStyle
+    public let colorCoded: Bool
     public let isPaused: Bool
     public let overallHealth: HealthLevel
     public let segments: [Segment]
@@ -49,12 +50,14 @@ public struct MenuBarPresentation: Sendable, Equatable {
 
     public init(
         style: MenuBarStyle,
+        colorCoded: Bool = true,
         isPaused: Bool,
         overallHealth: HealthLevel,
         segments: [Segment],
         accessibilitySummary: String
     ) {
         self.style = style
+        self.colorCoded = colorCoded
         self.isPaused = isPaused
         self.overallHealth = overallHealth
         self.segments = segments
@@ -63,6 +66,7 @@ public struct MenuBarPresentation: Sendable, Equatable {
 
     public static let placeholder = MenuBarPresentation(
         style: .rings,
+        colorCoded: true,
         isPaused: false,
         overallHealth: .normal,
         segments: [],
@@ -714,6 +718,7 @@ public final class MetricsStore {
 
         let next = MenuBarPresentation(
             style: settings.menuBarStyle,
+            colorCoded: settings.colorCodedMenuBar,
             isPaused: isPaused,
             overallHealth: health,
             segments: segments,

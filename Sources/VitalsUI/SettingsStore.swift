@@ -133,7 +133,7 @@ public final class SettingsStore {
            let parsedStyle = MenuBarStyle(rawValue: rawStyle) {
             self.menuBarStyle = parsedStyle
         } else {
-            self.menuBarStyle = .detailed
+            self.menuBarStyle = .rings
         }
 
         if defaults.object(forKey: Keys.showCPUInMenuBar) != nil {

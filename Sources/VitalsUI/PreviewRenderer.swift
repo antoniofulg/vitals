@@ -196,10 +196,10 @@ public enum PreviewRenderer {
         let settings = SettingsStore(defaults: defaults)
         settings.appearance = (scheme == .dark) ? .dark : .light
         settings.refreshInterval = .twoSeconds
-        settings.menuBarStyle = .detailed
+        settings.menuBarStyle = .rings
         settings.showCPUInMenuBar = true
         settings.showMemoryInMenuBar = true
-        settings.showStorageInMenuBar = false
+        settings.showStorageInMenuBar = true
         settings.showDiskIO = true
 
         let store = MetricsStore(provider: DarwinMetricsProvider(), settings: settings, observeSystemWake: false)

@@ -52,7 +52,7 @@ swift test
 
 ## Features
 
-- **Native Menu Bar Readout**: Fixed-slot tabular digits (`.monospacedDigit()`) so menu bar items never jitter horizontally. Choose **Detailed** (`CPU 32% · MEM 65%`), **Compact** (`32% · 65%`), or **Icon Only**, with individual toggles for CPU %, Memory %, and Storage Free. Gently tints Amber on elevated load and Coral Red on critical load.
+- **Native Menu Bar Gauges**: Razor-sharp Retina circular progress rings with embedded micro-icons (`cpu`, `memorychip`, `internaldrive`) that adapt natively to macOS Light/Dark menu bars with zero horizontal jitter. Choose **Rings** (iconic circular gauges), **Rings + %** (circular gauges + exact tabular percentages), **Compact** (numeric readout), or **Icon**, with individual toggles for CPU %, Memory %, and Storage Free. Gently tints Amber on elevated load and Coral Red on critical load.
 - **CPU Card**: Dynamic chip & core count, dual-area stacked sparkline (`User` Electric Blue + `System` Warm Coral, 60-sample rolling history rendered via SwiftUI `Canvas`), width-aware per-core bar grid (scales cleanly up to 128+ cores), load averages, and uptime.
 - **Memory Card**: Activity Monitor-compatible breakdown (`App`, `Wired`, `Compressed`, `Cached files`), 4-segment capacity capsule bar, macOS Memory Pressure status badge, and Swap usage.
 - **Storage Card**: Non-blocking local mount discovery (`getfsstat(..., MNT_NOWAIT)` — unresponsive SMB/network mounts never stall telemetry), primary APFS volume capacity + purgeable space bar, live per-device IOKit `IOBlockStorageDriver` Read/Write MB/s throughput badges (toggleable), and collapsible extra local volumes.

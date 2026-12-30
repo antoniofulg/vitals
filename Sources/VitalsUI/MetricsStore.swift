@@ -21,44 +21,50 @@ public enum PopoverTab: String, CaseIterable, Sendable, Identifiable {
 /// Mutating `MetricsStore.menuBarPresentation` only when this struct actually changes
 /// prevents SwiftUI from invalidating `MenuBarLabelView` on ticks where visible text & tint are unchanged.
 public struct MenuBarPresentation: Sendable, Equatable {
+    public enum MetricKind: String, Sendable, Equatable {
+        case cpu
+        case memory
+        case storage
+    }
+
     public struct Segment: Sendable, Equatable {
-        public let prefix: String
+        public let kind: MetricKind
+        public let progress: Double
         public let valueText: String
-        public let minCharacters: Int
         public let health: HealthLevel
 
-        public init(prefix: String, valueText: String, minCharacters: Int, health: HealthLevel) {
-            self.prefix = prefix
+        public init(kind: MetricKind, progress: Double, valueText: String, health: HealthLevel) {
+            self.kind = kind
+            self.progress = progress
             self.valueText = valueText
-            self.minCharacters = minCharacters
             self.health = health
         }
     }
 
+    public let style: MenuBarStyle
     public let isPaused: Bool
     public let overallHealth: HealthLevel
-    public let showText: Bool
     public let segments: [Segment]
     public let accessibilitySummary: String
 
     public init(
+        style: MenuBarStyle,
         isPaused: Bool,
         overallHealth: HealthLevel,
-        showText: Bool,
         segments: [Segment],
         accessibilitySummary: String
     ) {
+        self.style = style
         self.isPaused = isPaused
         self.overallHealth = overallHealth
-        self.showText = showText
         self.segments = segments
         self.accessibilitySummary = accessibilitySummary
     }
 
     public static let placeholder = MenuBarPresentation(
+        style: .rings,
         isPaused: false,
         overallHealth: .normal,
-        showText: true,
         segments: [],
         accessibilitySummary: "Vitals System Monitor"
     )
@@ -646,41 +652,55 @@ public final class MetricsStore {
 
     private func updateMenuBarPresentation() {
         let health = overallHealthLevel
-        let anyMetricEnabled = settings.showCPUInMenuBar || settings.showMemoryInMenuBar || settings.showStorageInMenuBar
-        let showText = settings.menuBarStyle != .iconOnly && anyMetricEnabled
 
         var segments: [MenuBarPresentation.Segment] = []
         var spokenParts: [String] = []
 
         if settings.showCPUInMenuBar {
             let cpu = snapshot.cpu.totalPercent
-            let prefix = settings.menuBarStyle == .detailed ? "CPU " : ""
+            let cpuInt = Int(min(100, max(0, cpu)).rounded())
             let cpuHealth: HealthLevel = cpu >= 90 ? .critical : (cpu >= 75 ? .elevated : .normal)
-            let val = VitalsFormatters.wholePercent(cpu)
-            segments.append(.init(prefix: prefix, valueText: val, minCharacters: 4, health: cpuHealth))
+            let val = "\(cpuInt)%"
+            segments.append(.init(
+                kind: .cpu,
+                progress: Double(cpuInt) / 100.0,
+                valueText: val,
+                health: cpuHealth
+            ))
             spokenParts.append("CPU \(val)")
         }
 
         if settings.showMemoryInMenuBar {
             let memPct = snapshot.memory.usedPercent
-            let prefix = settings.menuBarStyle == .detailed ? "MEM " : ""
+            let memInt = Int(min(100, max(0, memPct)).rounded())
             let memHealth: HealthLevel
             switch snapshot.memory.pressure {
             case .critical: memHealth = .critical
             case .elevated: memHealth = .elevated
             case .nominal: memHealth = .normal
             }
-            let val = VitalsFormatters.wholePercent(memPct)
-            segments.append(.init(prefix: prefix, valueText: val, minCharacters: 4, health: memHealth))
+            let val = "\(memInt)%"
+            segments.append(.init(
+                kind: .memory,
+                progress: Double(memInt) / 100.0,
+                valueText: val,
+                health: memHealth
+            ))
             spokenParts.append("Memory \(val)")
         }
 
         if settings.showStorageInMenuBar {
             let vol = snapshot.storage.primaryVolume
+            let usedInt = Int(min(100, max(0, vol.usedPercent)).rounded())
             let diskHealth: HealthLevel = vol.usedPercent >= 95 ? .critical : (vol.usedPercent >= 85 ? .elevated : .normal)
             let val = VitalsFormatters.menuBarStorageFree(vol.freeBytes)
-            segments.append(.init(prefix: "", valueText: val, minCharacters: 4, health: diskHealth))
-            spokenParts.append("Storage \(val) free")
+            segments.append(.init(
+                kind: .storage,
+                progress: Double(usedInt) / 100.0,
+                valueText: val,
+                health: diskHealth
+            ))
+            spokenParts.append("Storage \(usedInt)% used, \(val) free")
         }
 
         let summary: String
@@ -693,9 +713,9 @@ public final class MetricsStore {
         }
 
         let next = MenuBarPresentation(
+            style: settings.menuBarStyle,
             isPaused: isPaused,
             overallHealth: health,
-            showText: showText,
             segments: segments,
             accessibilitySummary: summary
         )

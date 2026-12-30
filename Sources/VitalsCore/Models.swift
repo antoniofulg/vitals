@@ -373,6 +373,7 @@ public enum RefreshInterval: Int, CaseIterable, Sendable, Identifiable {
 }
 
 public enum MenuBarStyle: String, CaseIterable, Sendable, Identifiable {
+    case rings
     case detailed
     case compact
     case iconOnly
@@ -381,9 +382,10 @@ public enum MenuBarStyle: String, CaseIterable, Sendable, Identifiable {
 
     public var label: String {
         switch self {
-        case .detailed: return "Detailed"
+        case .rings: return "Rings"
+        case .detailed: return "Rings + %"
         case .compact: return "Compact"
-        case .iconOnly: return "Icon Only"
+        case .iconOnly: return "Icon"
         }
     }
 }

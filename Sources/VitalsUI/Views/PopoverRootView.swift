@@ -14,25 +14,23 @@ public struct PopoverRootView: View {
 
     private var maxPopoverContentHeight: CGFloat {
         let screenHeight = NSScreen.main?.visibleFrame.height ?? 900
-        return max(560, min(760, screenHeight - 96))
+        return max(520, min(760, screenHeight - 96))
     }
 
     public var body: some View {
-        let contentHeight = maxPopoverContentHeight
+        let maxContentHeight = maxPopoverContentHeight
 
         VStack(spacing: 9) {
             TopControlBar(store: store)
 
             if store.isShowingSettings {
-                ScrollView(.vertical, showsIndicators: false) {
+                FittingScrollView(maxHeight: maxContentHeight) {
                     SettingsTabView(store: store)
-                        .padding(.bottom, 2)
                 }
-                .frame(height: min(640, contentHeight))
             } else {
                 switch store.activeTab {
                 case .overview:
-                    ScrollView(.vertical, showsIndicators: false) {
+                    FittingScrollView(maxHeight: maxContentHeight) {
                         GlassEffectContainer(spacing: 8) {
                             VStack(spacing: 8) {
                                 CPUCardView(
@@ -71,12 +69,10 @@ public struct PopoverRootView: View {
                                 )
                             }
                         }
-                        .padding(.bottom, 2)
                     }
-                    .frame(height: min(710, contentHeight))
 
                 case .processes:
-                    ProcessesTabView(store: store, listHeight: min(640, contentHeight - 40))
+                    ProcessesTabView(store: store, listHeight: min(540, maxContentHeight - 40))
                 }
             }
         }
@@ -107,6 +103,31 @@ public struct PopoverRootView: View {
                 store.isPopoverOpen = false
             }
         }
+    }
+}
+
+/// Sizes a `ScrollView` to the exact intrinsic height of its content (zero dead space in `MenuBarExtra`),
+/// while smoothly clamping and enabling scrolling if content exceeds `maxHeight`.
+private struct FittingScrollView<Content: View>: View {
+    let maxHeight: CGFloat
+    @ViewBuilder let content: () -> Content
+    @State private var contentHeight: CGFloat = 0
+
+    var body: some View {
+        ScrollView(.vertical, showsIndicators: false) {
+            content()
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self) { proxy in
+                    proxy.size.height
+                } action: { newHeight in
+                    let rounded = ceil(newHeight)
+                    if abs(contentHeight - rounded) > 0.5 {
+                        contentHeight = rounded
+                    }
+                }
+        }
+        .scrollDisabled(contentHeight > 0 && contentHeight <= maxHeight)
+        .frame(height: contentHeight > 0 ? min(contentHeight, maxHeight) : nil)
     }
 }
 

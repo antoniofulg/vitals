@@ -22,14 +22,26 @@ A lightweight, native **macOS 26+ Liquid Glass** menu bar system monitor built i
 
 ## Quick Start
 
-### Build & Run locally
+### Option 1: Install Prebuilt Release (no Xcode required)
+Download the latest `Vitals-vX.Y.Z-arm64.zip` from [GitHub Releases](https://github.com/antoniofulg/vitals/releases/latest) (see [CHANGELOG.md](CHANGELOG.md)):
+
 ```bash
-./scripts/build-app.sh
-open dist/Vitals.app
+TMP="$(mktemp -d)"
+gh release download --repo antoniofulg/vitals --pattern 'Vitals-*-arm64.zip' --dir "$TMP"
+ditto -x -k "$TMP"/Vitals-*-arm64.zip "$TMP/extract"
+pkill -x Vitals || true
+rm -rf /Applications/Vitals.app
+cp -R "$TMP/extract/Vitals.app" /Applications/Vitals.app
+xattr -dr com.apple.quarantine /Applications/Vitals.app 2>/dev/null || true
+rm -rf "$TMP"
+open /Applications/Vitals.app
 ```
 
-To install permanently (and enable **Launch at Login**):
+### Option 2: Build from source
+Requires full Xcode (for SwiftUI macro plugins) on macOS 26+.
+
 ```bash
+./scripts/build-app.sh
 cp -R dist/Vitals.app /Applications/
 open /Applications/Vitals.app
 ```

@@ -12,7 +12,14 @@ public struct PopoverRootView: View {
         self.trackPopoverLifecycle = trackPopoverLifecycle
     }
 
+    private var maxPopoverContentHeight: CGFloat {
+        let screenHeight = NSScreen.main?.visibleFrame.height ?? 900
+        return max(560, min(760, screenHeight - 96))
+    }
+
     public var body: some View {
+        let contentHeight = maxPopoverContentHeight
+
         VStack(spacing: 9) {
             TopControlBar(store: store)
 
@@ -21,7 +28,7 @@ public struct PopoverRootView: View {
                     SettingsTabView(store: store)
                         .padding(.bottom, 2)
                 }
-                .frame(maxHeight: 620)
+                .frame(height: min(640, contentHeight))
             } else {
                 switch store.activeTab {
                 case .overview:
@@ -66,10 +73,10 @@ public struct PopoverRootView: View {
                         }
                         .padding(.bottom, 2)
                     }
-                    .frame(maxHeight: 672)
+                    .frame(height: min(710, contentHeight))
 
                 case .processes:
-                    ProcessesTabView(store: store)
+                    ProcessesTabView(store: store, listHeight: min(640, contentHeight - 40))
                 }
             }
         }

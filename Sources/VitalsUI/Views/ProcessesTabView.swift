@@ -3,13 +3,15 @@ import VitalsCore
 
 public struct ProcessesTabView: View {
     @Bindable public var store: MetricsStore
+    public var listHeight: CGFloat
     @Namespace private var sortNamespace
     @State private var hoveredID: ProcessKey?
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    public init(store: MetricsStore) {
+    public init(store: MetricsStore, listHeight: CGFloat = 620) {
         self.store = store
+        self.listHeight = listHeight
     }
 
     public var body: some View {
@@ -203,7 +205,7 @@ public struct ProcessesTabView: View {
                 .padding(.horizontal, 14)
                 .padding(.vertical, 7)
             }
-            .frame(height: 500)
+            .frame(height: listHeight)
             .vitalsCard(cornerRadius: 16, horizontalPadding: 0, verticalPadding: 0)
         }
     }

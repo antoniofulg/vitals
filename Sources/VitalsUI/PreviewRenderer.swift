@@ -211,7 +211,7 @@ public enum PreviewRenderer {
             showingSettings: showingSettings
         )
 
-        let stageHeight: CGFloat = (tab == .overview && !showingSettings) ? 790 : 720
+        let stageHeight: CGFloat = showingSettings ? 780 : (tab == .overview ? 790 : 720)
         let scene = PreviewDesktopStage(store: store, scheme: scheme)
             .environment(\.colorScheme, scheme)
         let size = CGSize(width: 448, height: stageHeight)

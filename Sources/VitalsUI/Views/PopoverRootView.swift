@@ -5,11 +5,16 @@ import VitalsCore
 public struct PopoverRootView: View {
     @Bindable public var store: MetricsStore
     public var trackPopoverLifecycle: Bool
+    @Environment(\.colorScheme) private var inheritedColorScheme
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     public init(store: MetricsStore, trackPopoverLifecycle: Bool = true) {
         self.store = store
         self.trackPopoverLifecycle = trackPopoverLifecycle
+    }
+
+    private var effectiveColorScheme: ColorScheme {
+        store.settings.preferredColorScheme ?? inheritedColorScheme
     }
 
     private var maxPopoverContentHeight: CGFloat {
@@ -19,6 +24,7 @@ public struct PopoverRootView: View {
 
     public var body: some View {
         let maxContentHeight = maxPopoverContentHeight
+        let resolvedScheme = effectiveColorScheme
 
         VStack(spacing: 9) {
             TopControlBar(store: store)
@@ -78,10 +84,22 @@ public struct PopoverRootView: View {
         }
         .padding(12)
         .frame(width: 368)
+        .background {
+            if trackPopoverLifecycle {
+                // Subtle adaptive Liquid Glass substrate so switching Dark/Light visibly transforms
+                // the popover regardless of the desktop wallpaper behind it.
+                (resolvedScheme == .dark
+                    ? Color(hex: 0x0C1018, alpha: 0.42)
+                    : Color(hex: 0xF5F7FC, alpha: 0.52))
+                .ignoresSafeArea()
+            }
+        }
+        .environment(\.colorScheme, resolvedScheme)
         .preferredColorScheme(store.settings.preferredColorScheme)
         .background {
             if trackPopoverLifecycle {
                 WindowVisibilityBridge(
+                    appearance: store.settings.appearance,
                     onVisibilityChanged: { visible in
                         store.isPopoverOpen = visible
                     },
@@ -131,14 +149,16 @@ private struct FittingScrollView<Content: View>: View {
     }
 }
 
-/// Bridges the hosting AppKit `NSWindow` lifecycle into SwiftUI so `isPopoverOpen` stays strictly
-/// reconciled across outside dismissals, occlusion changes, active Space switches, and window close.
+/// Bridges the hosting AppKit `NSWindow` lifecycle & appearance into SwiftUI so `isPopoverOpen`
+/// stays strictly reconciled and `NSWindow.appearance` immediately reflects System / Dark / Light.
 private struct WindowVisibilityBridge: NSViewRepresentable {
+    let appearance: AppAppearance
     let onVisibilityChanged: (Bool) -> Void
     let onWindowBecameKey: () -> Void
 
     func makeCoordinator() -> Coordinator {
         Coordinator(
+            appearance: appearance,
             onVisibilityChanged: onVisibilityChanged,
             onWindowBecameKey: onWindowBecameKey
         )
@@ -153,9 +173,11 @@ private struct WindowVisibilityBridge: NSViewRepresentable {
     }
 
     func updateNSView(_ nsView: ObserverNSView, context: Context) {
+        context.coordinator.appearance = appearance
         context.coordinator.onVisibilityChanged = onVisibilityChanged
         context.coordinator.onWindowBecameKey = onWindowBecameKey
         context.coordinator.attach(to: nsView.window)
+        context.coordinator.applyAppearance(to: nsView.window, view: nsView)
     }
 
     static func dismantleNSView(_ nsView: ObserverNSView, coordinator: Coordinator) {
@@ -174,6 +196,7 @@ private struct WindowVisibilityBridge: NSViewRepresentable {
 
     @MainActor
     final class Coordinator {
+        var appearance: AppAppearance
         var onVisibilityChanged: (Bool) -> Void
         var onWindowBecameKey: () -> Void
 
@@ -183,14 +206,37 @@ private struct WindowVisibilityBridge: NSViewRepresentable {
         private var visibilityObservation: NSKeyValueObservation?
 
         init(
+            appearance: AppAppearance,
             onVisibilityChanged: @escaping (Bool) -> Void,
             onWindowBecameKey: @escaping () -> Void
         ) {
+            self.appearance = appearance
             self.onVisibilityChanged = onVisibilityChanged
             self.onWindowBecameKey = onWindowBecameKey
         }
 
+        func applyAppearance(to window: NSWindow?, view: NSView? = nil) {
+            let target: NSAppearance?
+            switch appearance {
+            case .system:
+                target = nil
+            case .dark:
+                target = NSAppearance(named: .darkAqua)
+            case .light:
+                target = NSAppearance(named: .aqua)
+            }
+            if window?.appearance?.name != target?.name {
+                window?.appearance = target
+                window?.contentView?.needsDisplay = true
+                window?.invalidateShadow()
+            }
+            if let view, view.appearance?.name != target?.name {
+                view.appearance = target
+            }
+        }
+
         func attach(to window: NSWindow?) {
+            applyAppearance(to: window)
             if observedWindow === window {
                 reconcileVisibility(for: window)
                 return
